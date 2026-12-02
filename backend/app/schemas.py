@@ -90,6 +90,10 @@ class ClientInput(Input):
     provisional: bool = True
 
 
+class ClientCreateInput(ClientInput):
+    contact: ContactInput | None = None
+
+
 class ClientUpdate(ClientInput):
     version: int
 

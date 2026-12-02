@@ -41,6 +41,8 @@ El saldo vencido se calcula por OP. Los abonos y otros créditos reducen el venc
 
 ## Alta y asignación
 
+El alta de cliente admite un contacto vinculado opcional dentro de la misma solicitud HTTP y transacción; los datos del contacto se incorporan al texto normalizado de búsqueda. El directorio consulta al enviar el formulario, no por cada tecla, y aborta una búsqueda anterior cuando se envía otra.
+
 Solo «Mis solicitudes» y sus subpestañas personales envían `creation_context=personal`; el servidor asigna entonces `owner_id` al usuario autenticado y aplica capacidad. Bandeja general, Mi día, perfil del cliente y otros accesos crean sin responsable. La ruta de Producción crea solicitud y OP en una transacción, sin propietario y sin consumir capacidad personal; el autor queda en eventos y `created_by_id`. Agregar una OP a una solicitud existente conserva su responsable.
 
 ## Cotizaciones y producción

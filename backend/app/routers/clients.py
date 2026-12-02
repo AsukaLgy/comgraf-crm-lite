@@ -3,7 +3,7 @@ import re
 from sqlalchemy import select
 from ..db import get_db
 from ..models import Client, Contact
-from ..schemas import ClientInput, ClientUpdate, ContactInput
+from ..schemas import ClientCreateInput, ClientUpdate, ContactInput
 from ..security import current_user, require
 from ..repository import client_search_text, normalize, row, cases_list, get_case, case_detail
 from ..deletion import require_admin, preview_client, delete_client, retry_file_cleanup
@@ -51,13 +51,18 @@ def clients(q: str = '', user=Depends(current_user), db=Depends(get_db, scope='f
 
 
 @router.post('', status_code=201)
-def create_client(data: ClientInput, user=Depends(current_user), db=Depends(get_db, scope='function')):
+def create_client(data: ClientCreateInput, user=Depends(current_user), db=Depends(get_db, scope='function')):
     require(db, user, 'clients')
     validate_rtn(data.rtn)
-    client = Client(**data.model_dump())
+    contact_data = data.contact
+    client = Client(**data.model_dump(exclude={'contact'}))
     client.search_text = client_search_text(client)
     db.add(client)
     db.flush()
+    if contact_data:
+        contact = Contact(client_id=client.id, **contact_data.model_dump())
+        db.add(contact)
+        client.search_text = client_search_text(client, [contact])
     return row(client, ('search_text',))
 
 
