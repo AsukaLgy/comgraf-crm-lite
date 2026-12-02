@@ -203,7 +203,6 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .global-search input::placeholder { color: #64748b; opacity: 1; }
 .global-search button { min-height: 28px; padding: 4px 9px; border: 0; background: transparent; color: #475569; font-size: 11px; }
 .global-search button:hover { background: #eef2f7; }
-.global-search kbd { flex: 0 0 auto; padding: 2px 5px; border: 1px solid #e5e7eb; border-radius: 4px; background: white; color: #64748b; font: 10px 'JetBrains Mono', ui-monospace, monospace; }
 .topbar-actions { display: flex; align-items: center; gap: 13px; }
 .notification-button { position: relative; display: grid; width: 34px; height: 34px; place-items: center; border-radius: 8px; color: #64748b; }
 .notification-button:hover { background: #f1f5f9; color: #0f172a; text-decoration: none; }
@@ -335,7 +334,6 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   .topbar { gap: 10px; padding-inline: 12px; }
   .global-search { gap: 6px; }
   .global-search button { display: none; }
-  .global-search kbd { display: none; }
   .topbar-actions { gap: 6px; }
   .profile-menu-copy, .profile-menu-trigger > svg { display: none; }
   .breadcrumb-bar { gap: 5px; padding-inline: 16px; }
