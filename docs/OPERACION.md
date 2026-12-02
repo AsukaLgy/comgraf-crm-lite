@@ -2,6 +2,8 @@
 
 Esta es la guía vigente para desarrollo, actualización y recuperación. El servidor de la imprenta usa el perfil `compose.low-resource.yaml`, el wrapper `scripts/low-resource-compose.sh` y el checkout `/opt/comgraf-beta/lite`. Los documentos de migraciones anteriores describen decisiones históricas; no son instrucciones alternativas para actualizar esa instalación.
 
+Para instalar el CRM por primera vez en otro host mediante Compose o Portainer, sigue [Instalación](INSTALACION.md). No uses el instalador inicial para actualizar `/opt/comgraf-beta/lite`.
+
 ## Mapa del proyecto
 
 | Ruta | Responsabilidad |

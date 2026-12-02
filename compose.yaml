@@ -23,11 +23,23 @@ services:
         BUILD_COMMIT: ${BUILD_COMMIT:-unknown}
         BUILD_DATE: ${BUILD_DATE:-unknown}
     restart: unless-stopped
-    env_file: .env
     environment:
       PRODUCT_VERSION: 1.6.0
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-comgraf}
+      MYSQL_USER: ${MYSQL_USER:-comgraf}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?Genera secretos con scripts/configure.py}
       DB_HOST: db
       DB_PORT: 3306
+      DB_POOL_SIZE: ${DB_POOL_SIZE:-5}
+      DB_MAX_OVERFLOW: ${DB_MAX_OVERFLOW:-10}
+      DB_POOL_TIMEOUT: ${DB_POOL_TIMEOUT:-30}
+      DB_POOL_RECYCLE: ${DB_POOL_RECYCLE:-1800}
+      WEB_THREAD_LIMIT: ${WEB_THREAD_LIMIT:-40}
+      WEB_LIMIT_CONCURRENCY: ${WEB_LIMIT_CONCURRENCY:-100}
+      APP_WORKERS: ${APP_WORKERS:-2}
+      APP_TIMEZONE: ${APP_TIMEZONE:-America/Tegucigalpa}
+      COOKIE_SECURE: ${COOKIE_SECURE:-true}
+      BUILD_ID: ${BUILD_ID:-1.6.0}
       UPLOAD_DIR: /data/uploads
       STATIC_DIR: /app/frontend/dist
     volumes:
@@ -51,7 +63,8 @@ services:
       - '${HTTPS_BIND:-127.0.0.1}:${HTTPS_PORT:-443}:443'
       - '${HTTP_BIND:-${HTTPS_BIND:-127.0.0.1}}:${HTTP_REDIRECT_PORT:-8080}:80'
     volumes:
-      - ./.runtime/camera-https/server:/certs:ro
+      - ${TLS_CERT_PATH:-./.runtime/camera-https/server/comgraf.pem}:/certs/comgraf.pem:ro
+      - ${TLS_KEY_PATH:-./.runtime/camera-https/server/comgraf-key.pem}:/certs/comgraf-key.pem:ro
       - ./scripts/Caddyfile:/etc/caddy/Caddyfile:ro
     depends_on:
       app:
