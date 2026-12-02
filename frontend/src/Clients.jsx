@@ -9,6 +9,8 @@ import NewCase from './NewCase'
 import { isValidRtn, validateRtn } from './rtn'
 import DeleteDialog from './DeleteDialog'
 import ClientIdentityFields from './ClientIdentityFields'
+import ClientContactFields from './ClientContactFields'
+import { additionalContact } from './client-contact'
 
 function ClientActionsMenu({ onDelete }) {
   const [open, setOpen] = useState(false),
@@ -91,6 +93,10 @@ export function ClientDialog({ client, onClose }) {
           addresses: '',
           observations: '',
           provisional: true,
+          contact_name: '',
+          contact_position: '',
+          contact_phone: '',
+          contact_email: '',
         }
   const historicalInvalid = Boolean(client?.rtn) && !isValidRtn(client.rtn)
   return (
@@ -100,6 +106,7 @@ export function ClientDialog({ client, onClose }) {
       onClose={onClose}
       onSave={async (v) => {
         if (v.rtn !== client?.rtn) validateRtn(v.rtn)
+        const contact = client ? undefined : additionalContact(v)
         const body = {
           ...v,
           ...Object.fromEntries(
@@ -112,6 +119,10 @@ export function ClientDialog({ client, onClose }) {
             ]),
           ),
         }
+        for (const key of ['contact_name', 'contact_position', 'contact_phone', 'contact_email']) {
+          delete body[key]
+        }
+        if (contact) body.contact = contact
         await api('/clients' + (client ? '/' + client.id : ''), {
           method: client ? 'PUT' : 'POST',
           body,
@@ -128,6 +139,7 @@ export function ClientDialog({ client, onClose }) {
               se pueden guardar sin modificarlo.
             </small>
           )}
+          {!client && <ClientContactFields values={v} set={set} />}
           <Field
             label="Cliente provisional"
             type="checkbox"
@@ -152,6 +164,7 @@ export function ClientDialog({ client, onClose }) {
 export default function Clients({ user }) {
   const { id } = useParams(),
     [search, setSearch] = useState(''),
+    [searchInput, setSearchInput] = useState(''),
     [modal, setModal] = useState(null),
     [deleteCaseId, setDeleteCaseId] = useState(null),
     qc = useQueryClient(),
@@ -159,9 +172,11 @@ export default function Clients({ user }) {
     location = useLocation()
   const query = useQuery({
     queryKey: id ? ['client', id] : ['clients', search],
-    queryFn: () => api(id ? '/clients/' + id : '/clients?q=' + encodeURIComponent(search)),
+    queryFn: ({ signal }) =>
+      api(id ? '/clients/' + id : '/clients?q=' + encodeURIComponent(search), { signal }),
   })
   const c = id ? query.data : null
+  const searchPending = searchInput.trim() !== search
   return (
     <>
       {!id && location.state?.notice && (
@@ -269,13 +284,28 @@ export default function Clients({ user }) {
         </>
       ) : (
         <Panel title="Directorio">
-          <Field
-            label="Buscar cliente por nombre, empresa, RTN, correo o teléfono"
-            type="search"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-          {query.data?.length ? (
+          <form
+            className="client-search"
+            role="search"
+            onSubmit={(event) => {
+              event.preventDefault()
+              setSearch(searchInput.trim())
+            }}
+          >
+            <Field
+              label="Buscar cliente por nombre, empresa, RTN, correo o teléfono"
+              type="search"
+              value={searchInput}
+              onChange={(event) => setSearchInput(event.target.value)}
+            />
+            <button type="submit">Buscar</button>
+          </form>
+          <ErrorBox error={query.error} />
+          {searchPending ? (
+            <p role="status" className="muted">Pulsa Buscar para consultar el texto ingresado.</p>
+          ) : query.isPending ? (
+            <Loading />
+          ) : query.error ? null : query.data?.length ? (
             <div className="table-wrap">
               <table>
                 <thead>
@@ -307,7 +337,9 @@ export default function Clients({ user }) {
             </div>
           ) : (
             <Empty>
-              Registra el primer cliente. Basta con su nombre para crear un perfil provisional.
+              {search
+                ? 'No hay clientes que coincidan con la búsqueda.'
+                : 'Registra el primer cliente. Basta con su nombre para crear un perfil provisional.'}
             </Empty>
           )}
         </Panel>

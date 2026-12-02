@@ -5,6 +5,8 @@ import { api, can } from './api'
 import { ErrorBox, Field, FormDialog, Select } from './components'
 import { validateRtn } from './rtn'
 import ClientIdentityFields from './ClientIdentityFields'
+import ClientContactFields from './ClientContactFields'
+import { additionalContact } from './client-contact'
 import { CASE_PRIORITIES } from './domain'
 
 const CASE_KINDS = ['Cotización', { value: 'Solicitud', label: 'Orden de producción' }, 'Reclamo']
@@ -139,7 +141,17 @@ export function ClientAutocomplete({
   const [open, setOpen] = useState(false)
   const [activeIndex, setActiveIndex] = useState(0)
   const [createOpen, setCreateOpen] = useState(false)
-  const [draft, setDraft] = useState({ name: '', company: '', rtn: '', phone: '', email: '' })
+  const [draft, setDraft] = useState({
+    name: '',
+    company: '',
+    rtn: '',
+    phone: '',
+    email: '',
+    contact_name: '',
+    contact_position: '',
+    contact_phone: '',
+    contact_email: '',
+  })
   const [creating, setCreating] = useState(false)
   const [createError, setCreateError] = useState(null)
   const createLock = useRef(false)
@@ -170,6 +182,7 @@ export function ClientAutocomplete({
 
     try {
       validateRtn(draft.rtn)
+      const contact = additionalContact(draft)
       const client = await api('/clients', {
         method: 'POST',
         body: {
@@ -181,6 +194,7 @@ export function ClientAutocomplete({
           addresses: [],
           observations: '',
           provisional: true,
+          ...(contact ? { contact } : {}),
         },
       })
       onSelect(client)
@@ -313,6 +327,10 @@ export function ClientAutocomplete({
             label="Correo (opcional)"
             value={draft.email}
             onChange={(event) => setDraft({ ...draft, email: event.target.value })}
+          />
+          <ClientContactFields
+            values={draft}
+            set={(key, value) => setDraft((current) => ({ ...current, [key]: value }))}
           />
           <button type="button" disabled={creating || !draft.name.trim()} onClick={createClient}>
             {creating ? 'Creando…' : 'Crear y seleccionar cliente'}

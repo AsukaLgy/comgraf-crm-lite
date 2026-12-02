@@ -377,7 +377,6 @@ export default function App() {
             <button type="submit" aria-label="Buscar">
               Buscar
             </button>
-            <kbd>⌘K</kbd>
           </form>
           <div className="topbar-actions">
             <NavLink className="notification-button" to="/inbox/action" aria-label={`${counts.data?.action || 0} solicitudes requieren acción`} title="Solicitudes que requieren acción">

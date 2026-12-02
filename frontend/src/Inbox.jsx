@@ -97,7 +97,9 @@ export default function Inbox({ user, view = 'pool', home = false, search = fals
   }
   const list = useQuery({
     queryKey: [orderView ? 'orders' : 'cases', user.id, effective],
-    queryFn: () => api((orderView ? '/orders?' : '/cases?') + new URLSearchParams(effective)),
+    queryFn: ({ signal }) =>
+      api((orderView ? '/orders?' : '/cases?') + new URLSearchParams(effective), { signal }),
+    enabled: !search || Boolean(queryText.trim()),
     refetchInterval: search ? false : 30000,
   })
   const personalCounters = useQuery({
@@ -132,8 +134,9 @@ export default function Inbox({ user, view = 'pool', home = false, search = fals
   const saved = useQuery({ queryKey: ['views'], queryFn: () => api('/views') })
   const clients = useQuery({
     queryKey: ['clients-search', queryText],
-    queryFn: () => api('/clients?q=' + encodeURIComponent(queryText)),
-    enabled: search && can(user, 'clients'),
+    queryFn: ({ signal }) =>
+      api('/clients?q=' + encodeURIComponent(queryText), { signal }),
+    enabled: search && Boolean(queryText.trim()) && can(user, 'clients'),
   })
   const set = (name, value) =>
     setFilters((f) => ({ ...f, [name]: value, page: name === 'page' ? value : 1 }))
