@@ -68,6 +68,41 @@ def test_creation_context_assigns_only_personal_requests(clients, accounts):
     assert must(api.get('/api/cases', params={'view': 'mine'}))['total'] == 1
 
 
+def test_client_creation_can_include_contact_and_search_by_contact_details(clients):
+    api = clients['admin']
+    client = must(api.post('/api/clients', json={
+        'name': 'Imprenta de ejemplo',
+        'company': 'Ejemplo Comercial',
+        'rtn': '',
+        'phones': [],
+        'emails': [],
+        'addresses': [],
+        'observations': '',
+        'provisional': True,
+        'contact': {
+            'name': 'Ana Contacto',
+            'position': 'Compras',
+            'phone': '+504 9999-4567',
+            'email': 'ana-contacto@example.test',
+        },
+    }), 201)
+
+    contacts = must(api.get(f'/api/clients/{client["id"]}/contacts'))
+    by_contact_name = must(api.get('/api/clients', params={'q': 'Ana Contacto'}))
+    by_contact_phone = must(api.get('/api/clients', params={'q': '+504 9999-4567'}))
+
+    assert contacts == [{
+        'id': contacts[0]['id'],
+        'client_id': client['id'],
+        'name': 'Ana Contacto',
+        'position': 'Compras',
+        'phone': '+504 9999-4567',
+        'email': 'ana-contacto@example.test',
+    }]
+    assert [row['id'] for row in by_contact_name] == [client['id']]
+    assert [row['id'] for row in by_contact_phone] == [client['id']]
+
+
 def test_production_and_ready_queues_share_order_scope_and_count_rules(clients):
     api = clients['admin']
     _, case = create(api, 'Bandejas por OP')
