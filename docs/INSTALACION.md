@@ -124,6 +124,8 @@ Este recorrido usa un Stack de Portainer desde Git y supone que Portainer admini
 
 Portainer documenta limitaciones para construir Dockerfiles al desplegar Stack en endpoints Docker remotos, especialmente en versiones recientes. Usa este flujo Git con un endpoint Docker Standalone local que pueda construir el contexto del repositorio. Para un endpoint remoto, prepara una imagen de producción en un registro accesible y una definición de Stack que use esa imagen; el `compose.yaml` actual está configurado con `build:` y no ofrece por sí solo esa ruta. Revisa la [nota de Portainer sobre Compose con build](https://docs.portainer.io/faqs/known-issues/docker-compose-files-including-build-steps-fail) antes de elegir ese despliegue.
 
+**Compatibilidad del servidor:** el Stack estándar usa `mysql:8.4.11`, que se basa en Oracle Linux 9 y necesita CPU x86-64-v2. El proyecto documenta que un Core 2 Duo E6320 no cumple ese requisito en [Perfil LAN ligero](LAN_LIGERO.md#compatibilidad-del-cpu-y-selección-de-mysql). En ese hardware MySQL puede terminar con `Illegal instruction` y Portainer mostrar `db` como `unhealthy`; no continúes reintentando este Stack estándar. El perfil LAN ligero usa otra imagen MySQL compatible con CPUs antiguas, pero requiere configuración de almacenamiento, variables e imágenes distinta y no es intercambiable con estos pasos de Portainer.
+
 El Stack monta `scripts/Caddyfile` desde el checkout Git. Al actualizar el Stack desde Git, vuelve a desplegar con reconstrucción de imagen y recreación forzada para que Portainer vuelva a montar el archivo actualizado. Consulta también la [nota de Portainer sobre montajes relativos en actualizaciones Git](https://docs.portainer.io/faqs/troubleshooting/stacks-deployments-and-updates/empty-relative-bind-mounts).
 
 ## 4. Alta inicial y seguridad
@@ -140,7 +142,8 @@ El Stack monta `scripts/Caddyfile` desde el checkout Git. Al actualizar el Stack
 | --- | --- |
 | El instalador dice que `.env` ya existe | No se sobrescribe por seguridad. Revisa el archivo de forma local y decide si corresponde reutilizar esa instalación; no borres secretos a ciegas. |
 | El instalador encuentra volúmenes existentes | Detente. No ejecutes una instalación nueva sobre esos datos. Para una instalación existente, sigue [Operación](OPERACION.md). |
-| El servicio `app` no queda saludable | Revisa primero `db`; luego los logs de `app`. El arranque aplica migraciones antes de servir. |
+| `db` aparece como `unhealthy` en Portainer | Abre **Containers → comgraf-db-1 → Logs** y **Inspect → State → Health → Log**. `Illegal instruction` indica incompatibilidad de CPU con `mysql:8.4.11`; `Access denied` orienta a credenciales o a un volumen inicializado antes con otra contraseña; errores de espacio/permisos aparecen en los logs de MySQL. No borres ni recrees el volumen para ocultar el error. El healthcheck ahora concede 60 segundos de gracia a la inicialización; esa espera no soluciona incompatibilidad de CPU ni credenciales incorrectas. |
+| El servicio `app` no queda saludable | Revisa primero que `db` esté saludable; después revisa los logs de `app`. El arranque aplica migraciones antes de servir. |
 | El navegador no confía en HTTPS | Instala `rootCA.crt` en el dispositivo cliente; no uses ni copies `rootCA-key.pem`. |
 | Portainer no encuentra TLS o Caddyfile | Comprueba el montaje en el host Docker, las rutas absolutas de TLS y que el checkout Git permanezca en una ruta persistente. |
 | Puerto 443 o 8080 ocupado | Cambia `HTTPS_PORT` o `HTTP_REDIRECT_PORT` en las variables antes de desplegar y permite el nuevo puerto en el firewall. |
