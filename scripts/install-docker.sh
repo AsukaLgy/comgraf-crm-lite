@@ -49,7 +49,7 @@ Preparación terminada. En Portainer:
 3. Confirma que TLS_CERT_PATH y TLS_KEY_PATH apunten a los archivos que generó mkcert
    en el host Docker, y que los puertos HTTPS/HTTP estén disponibles.
 4. Despliega el Stack. Los volúmenes mysql_data, uploads y mail_secrets son persistentes.
-5. Crea el primer administrador con el comando indicado en docs/INSTALACION.md.
+5. Abre el CRM y crea el primer administrador desde el panel; usa la terminal solo como recuperación según docs/INSTALACION.md.
 EOF
   exit 0
 fi
