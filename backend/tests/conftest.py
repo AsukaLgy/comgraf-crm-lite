@@ -3,16 +3,16 @@ import secrets
 import subprocess
 import sys
 import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import text
 
 from app.test_database import configure_test_database, verify_test_database_identity
 
 TEST_DATABASE = configure_test_database()
-from app.db import SessionLocal, engine, Base
-from app.models import User
-from app.security import passwords
-from app.main import app
-from fastapi.testclient import TestClient
-from sqlalchemy import text
+from app.db import SessionLocal, engine, Base  # noqa: E402
+from app.models import User  # noqa: E402
+from app.security import passwords  # noqa: E402
+from app.main import app  # noqa: E402
 
 
 @pytest.fixture(scope='session', autouse=True)
@@ -23,7 +23,7 @@ def migrate():
 
 
 @pytest.fixture()
-def accounts(migrate):
+def empty_database(migrate):
     verify_test_database_identity(engine, TEST_DATABASE)
     # Only test data, preserving role definitions and migration version.
     with engine.begin() as conn:
@@ -32,6 +32,10 @@ def accounts(migrate):
         conn.execute(text('UPDATE mail_messages SET retry_of_id = NULL WHERE retry_of_id IS NOT NULL'))
         for table in reversed(Base.metadata.sorted_tables):
             if table.name != 'roles': conn.execute(table.delete())
+
+
+@pytest.fixture()
+def accounts(empty_database):
     credentials = {}
     with SessionLocal.begin() as db:
         for role, name in [('Administrador','admin'), ('Coordinador','coordinator'), ('Atención','agent'), ('Atención','agent2'), ('Producción','printer'), ('Cobranza','cashier'), ('Escáner de encuadernación','scanner'), ('Escáner de encuadernación','scanner2')]:

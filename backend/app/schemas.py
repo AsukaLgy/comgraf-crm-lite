@@ -63,6 +63,19 @@ class UserInput(Input):
     capacity: int = Field(default=20, ge=1, le=500)
 
 
+class InitialAdminInput(Input):
+    username: str = Field(min_length=3, max_length=80, pattern=r'^[a-zA-Z0-9_.-]+$')
+    name: str = Field(min_length=2, max_length=160)
+    password: str = Field(min_length=PASSWORD_MIN_LENGTH, max_length=PASSWORD_MAX_LENGTH)
+    password_confirmation: str = Field(min_length=PASSWORD_MIN_LENGTH, max_length=PASSWORD_MAX_LENGTH)
+
+    @model_validator(mode='after')
+    def passwords_match(self):
+        if self.password != self.password_confirmation:
+            raise ValueError('La confirmación de contraseña no coincide')
+        return self
+
+
 class UserUpdate(Input):
     name: str = Field(min_length=2, max_length=160)
     roles: list[str] = Field(min_length=1, max_length=10)

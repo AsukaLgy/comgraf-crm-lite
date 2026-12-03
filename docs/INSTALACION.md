@@ -15,7 +15,9 @@ Guía para una instalación nueva de producción en Debian/Linux usando Docker C
    Para acceso solo desde el mismo servidor, omite `--bind` (escucha en `127.0.0.1`). Para LAN, limita el acceso a la red confiable mediante el firewall del servidor. El script se detiene si encuentra volúmenes Compose con datos existentes; no los borra ni los reutiliza silenciosamente.
 
 4. En cada dispositivo cliente que deba confiar en el HTTPS privado, instala el certificado raíz público indicado por el script (`.runtime/camera-https/rootCA.crt`). No compartas `rootCA-key.pem`, la clave privada del certificado del servidor ni `.env`.
-5. Cuando `app` esté saludable, crea el primer administrador. La contraseña se pide en una terminal interactiva y no se guarda en texto:
+5. Cuando `app` esté saludable, abre la URL del CRM. Si la base aún no tiene usuarios, el panel general mostrará el formulario para crear el primer administrador. Al guardar, la sesión se inicia automáticamente.
+
+La consola de Portainer ofrece un mecanismo alternativo de recuperación si la interfaz no está disponible. La contraseña se solicita de forma interactiva y no se guarda en texto:
 
    ```sh
    docker compose exec app python -m app.cli create-admin
@@ -37,7 +39,7 @@ En Portainer, crea un Stack desde el repositorio Git y elige `compose.yaml`. Car
 
 El Stack monta `scripts/Caddyfile` desde el checkout Git. Al actualizar desde Git, activa una reconstrucción y recreación forzada de los servicios para que Portainer vuelva a montar los archivos del checkout recién descargado. Esta precaución sigue el comportamiento descrito en la [guía de Portainer para despliegues Git](https://docs.portainer.io/faqs/troubleshooting/stacks-deployments-and-updates/empty-relative-bind-mounts).
 
-El destino predeterminado de Docker Compose es producción. No selecciones el target `test`. Después del despliegue, crea el primer administrador por la consola del contenedor `app` en Portainer ejecutando `python -m app.cli create-admin` con una terminal interactiva. La base MySQL y los adjuntos usan volúmenes persistentes nombrados.
+El destino predeterminado de Docker Compose es producción. No selecciones el target `test`. Al entrar al CRM se muestra la configuración inicial si MySQL todavía no contiene usuarios; la contraseña se guarda como hash y el alta crea la sesión. Si el panel no está disponible, usa la consola del contenedor `app` y ejecuta `python -m app.cli create-admin` con una terminal interactiva. La base MySQL y los adjuntos usan volúmenes persistentes nombrados.
 
 ## Actualizar y proteger los datos
 
@@ -49,6 +51,7 @@ Los datos de MySQL (`mysql_data`), archivos (`uploads`) y secretos de correo (`m
 
 - El instalador no instala Docker ni `mkcert` en el sistema operativo, no despliega a un servidor remoto y no crea el usuario administrador. Son pasos deliberados del operador.
 - `--bind 127.0.0.1` restringe el acceso al servidor. Para LAN usa `--bind 0.0.0.0` y controla la red con firewall; nunca publiques la app directamente por el puerto 8000.
+- Mientras no exista ninguna cuenta, cualquier persona que alcance el panel podría reclamar la primera cuenta administradora. Restringe la red al operador que hará la instalación hasta completar el alta; el servidor desactiva el registro inicial después de crear el primer usuario.
 - `mkcert` crea una autoridad local de confianza. Cada dispositivo cliente debe confiar en el certificado raíz para evitar advertencias. Para acceso público o un dominio gestionado, usa un certificado emitido por una autoridad adecuada y configura `TLS_CERT_PATH`/`TLS_KEY_PATH` con sus rutas protegidas.
 - Mantén `COOKIE_SECURE=true`. No desactives HTTPS en una instalación operativa.
 - Las operaciones de actualización pueden cambiar el esquema de MySQL. Una imagen anterior por sí sola no revierte migraciones; conserva un respaldo verificado antes de actualizar.

@@ -57,7 +57,7 @@ Requisitos: Python 3.14, Node 24.11.1 (declarado en `frontend/.node-version`; Do
    npm --prefix frontend ci --ignore-scripts
    ```
 
-3. Desde `backend/`, con `MYSQL_DATABASE` apuntando **solo** a la base de desarrollo, ejecuta `../.venv/bin/python -m alembic upgrade head`. Para la primera cuenta usa `../.venv/bin/python -m app.cli create-admin`; solicita la contraseña sin mostrarla. Inicia la API con `APP_HOST=127.0.0.1 APP_WORKERS=1 ../.venv/bin/python -m app.start`.
+3. Desde `backend/`, con `MYSQL_DATABASE` apuntando **solo** a la base de desarrollo, ejecuta `../.venv/bin/python -m alembic upgrade head`. Inicia la API con `APP_HOST=127.0.0.1 APP_WORKERS=1 ../.venv/bin/python -m app.start`. Al abrir la interfaz con una base sin usuarios, el panel de acceso pide los datos para crear el primer administrador. Como alternativa de recuperación, ejecuta `../.venv/bin/python -m app.cli create-admin`; su bloqueo de transacción coincide con el del alta web.
 4. En otra terminal ejecuta `npm --prefix frontend run dev`. Vite reenvía `/api` al proceso Python. Para servir la compilación desde Python, usa `npm --prefix frontend run build`.
 
 Pruebas y comprobaciones:

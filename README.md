@@ -34,7 +34,7 @@ cd backend
 APP_HOST=127.0.0.1 APP_WORKERS=1 ../.venv/bin/python -m app.start
 ```
 
-En otra terminal, desde la raíz, `npm --prefix frontend run dev`. Vite reenvía `/api` a la API local. Para crear la primera cuenta en una base vacía, detén la API y ejecuta desde `backend/`: `../.venv/bin/python -m app.cli create-admin`. El comando pide la contraseña sin mostrarla.
+En otra terminal, desde la raíz, `npm --prefix frontend run dev`. Vite reenvía `/api` a la API local. Al abrir la aplicación con una base vacía, el panel de acceso solicita el nombre, usuario y contraseña para crear la primera cuenta administradora. Como alternativa de recuperación, desde `backend/` puedes ejecutar `../.venv/bin/python -m app.cli create-admin`; solicita la contraseña sin mostrarla y se sincroniza con el alta web.
 
 Para pruebas locales, configura `TEST_MYSQL_DATABASE` con un esquema MySQL dedicado
 terminado en `_test`, distinto de `MYSQL_DATABASE`, y `TEST_MYSQL_SERVER_UUID` con el

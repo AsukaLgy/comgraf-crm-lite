@@ -1,8 +1,8 @@
 import argparse
 import getpass
-from sqlalchemy import select, text
+from sqlalchemy import select
 from .db import SessionLocal, engine
-from .models import User, Case, Client, Production
+from .models import User, Role, Case, Client, Production
 from .security import passwords
 from .repository import normalize, balance
 from .services import historical_completion_candidates, regularize_historical_completions
@@ -13,29 +13,28 @@ def main():
     parser.add_argument('command', choices=['create-admin', 'demo', 'completions-preview', 'regularize-completions'])
     parser.add_argument('--confirm', default='')
     args = parser.parse_args()
-    # Keep the same MySQL connection until the advisory lock is released,
-    # including across the commit that makes the administrator visible.
+    # Keep the transaction connection pinned while the initial-admin row lock is held.
     with engine.connect() as connection, SessionLocal(bind=connection) as db:
         if args.command == 'create-admin':
-            # MySQL advisory lock prevents concurrent first-admin bootstrap.
-            if db.scalar(text("SELECT GET_LOCK('comgraf_bootstrap', 10)")) != 1:
-                raise SystemExit('Otro proceso está creando el administrador')
-            try:
-                if db.scalar(select(User.id).limit(1)):
-                    raise SystemExit('Ya existen usuarios. Administra las cuentas desde Configuración.')
-                username = input('Usuario administrador: ').strip().lower()
-                name = input('Nombre: ').strip()
-                password = getpass.getpass('Contraseña nueva (mínimo 8 caracteres): ')
-                confirmation = getpass.getpass('Repite la contraseña: ')
-                from .schemas import UserInput
-                data = UserInput(username=username, name=name, password=password, roles=['Administrador'])
-                if password != confirmation: raise SystemExit('Las contraseñas no coinciden')
-                db.add(User(username=data.username, name=data.name, password_hash=passwords.hash(password), roles=data.roles))
-                db.commit()
-                print('Administrador creado. No se guardó la contraseña en texto.')
-            finally:
-                db.rollback()
-                db.execute(text("SELECT RELEASE_LOCK('comgraf_bootstrap')"))
+            if db.scalar(select(User.id).limit(1)):
+                raise SystemExit('Ya existen usuarios. Administra las cuentas desde Configuración.')
+            username = input('Usuario administrador: ').strip().lower()
+            name = input('Nombre: ').strip()
+            password = getpass.getpass('Contraseña nueva (mínimo 8 caracteres): ')
+            confirmation = getpass.getpass('Repite la contraseña: ')
+            from .schemas import UserInput
+            data = UserInput(username=username, name=name, password=password, roles=['Administrador'])
+            if password != confirmation: raise SystemExit('Las contraseñas no coinciden')
+            # Lock only after interactive input; then recheck because the web setup
+            # or another CLI process may have completed while this process waited.
+            admin_role = db.scalar(select(Role).where(Role.name == 'Administrador').with_for_update())
+            if not admin_role:
+                raise SystemExit('No existe el rol Administrador. Revisa que las migraciones hayan terminado.')
+            if db.scalar(select(User.id).limit(1)):
+                raise SystemExit('Ya existen usuarios. Administra las cuentas desde Configuración.')
+            db.add(User(username=data.username, name=data.name, password_hash=passwords.hash(password), roles=data.roles))
+            db.commit()
+            print('Administrador creado. No se guardó la contraseña en texto.')
         elif args.command == 'demo':
             if db.scalar(select(Client.id).limit(1)) or db.scalar(select(Case.id).limit(1)):
                 raise SystemExit('Demo permitida únicamente en una base sin clientes ni solicitudes. Usa una instalación separada.')

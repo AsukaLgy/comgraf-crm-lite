@@ -47,19 +47,28 @@ const BindingScanner = lazy(() => import('./BindingScanner'))
 const CasePage = lazy(() => import('./CasePage'))
 const PrintDocument = lazy(() => import('./PrintDocument'))
 
-function Login({ sessionMessage = '' }) {
+function Login({ sessionMessage = '', setupRequired = false, setupError = null, retrySetup }) {
   const qc = useQueryClient(),
+    [name, setName] = useState(''),
     [username, setUsername] = useState(''),
     [password, setPassword] = useState(''),
+    [passwordConfirmation, setPasswordConfirmation] = useState(''),
     [error, setError] = useState(() => (sessionMessage ? new Error(sessionMessage) : null)),
     [busy, setBusy] = useState(false)
   async function submit(e) {
     e.preventDefault()
     if (busy) return
+    if (setupRequired && password !== passwordConfirmation) {
+      setError(new Error('La confirmación de contraseña no coincide.'))
+      return
+    }
     setBusy(true)
     setError(null)
     try {
-      await api('/auth/login', { method: 'POST', body: { username, password } })
+      const body = setupRequired
+        ? { name, username, password, password_confirmation: passwordConfirmation }
+        : { username, password }
+      await api(setupRequired ? '/auth/setup' : '/auth/login', { method: 'POST', body })
       qc.invalidateQueries()
     } catch (err) {
       setError(err)
@@ -88,12 +97,25 @@ function Login({ sessionMessage = '' }) {
       </div>
       <div className="login-form">
         <form onSubmit={submit}>
-          <div className="eyebrow">BIENVENIDO A COMGRAF</div>
-          <h2>Entrar al espacio de trabajo</h2>
-          <p>Usa tu cuenta del equipo.</p>
+          <div className="eyebrow">{setupRequired ? 'PRIMERA INSTALACIÓN' : 'BIENVENIDO A COMGRAF'}</div>
+          <h2>{setupRequired ? 'Configura el acceso al CRM' : 'Entrar al espacio de trabajo'}</h2>
+          <p>{setupRequired ? 'Crea la primera cuenta administradora para comenzar.' : 'Usa tu cuenta del equipo.'}</p>
+          {setupRequired && (
+            <Field
+              label="Nombre"
+              required
+              minLength={2}
+              maxLength={160}
+              autoComplete="name"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+            />
+          )}
           <Field
             label="Usuario"
             required
+            minLength={3}
+            maxLength={80}
             autoComplete="username"
             value={username}
             onChange={(e) => setUsername(e.target.value)}
@@ -102,18 +124,37 @@ function Login({ sessionMessage = '' }) {
             label="Contraseña"
             type="password"
             required
-            autoComplete="current-password"
+            minLength={setupRequired ? 8 : undefined}
+            maxLength={200}
+            autoComplete={setupRequired ? 'new-password' : 'current-password'}
             value={password}
             onChange={(e) => setPassword(e.target.value)}
           />
-          <ErrorBox error={error} />
+          {setupRequired && (
+            <Field
+              label="Confirmar contraseña"
+              type="password"
+              required
+              minLength={8}
+              maxLength={200}
+              autoComplete="new-password"
+              value={passwordConfirmation}
+              onChange={(e) => setPasswordConfirmation(e.target.value)}
+            />
+          )}
+          <ErrorBox error={error || setupError} />
+          {setupError && retrySetup && (
+            <button type="button" onClick={retrySetup}>Revisar estado de instalación</button>
+          )}
           <button className="primary" disabled={busy}>
-            {busy ? 'Ingresando…' : 'Iniciar sesión'}
+            {busy ? (setupRequired ? 'Creando cuenta…' : 'Ingresando…') : (setupRequired ? 'Crear administrador' : 'Iniciar sesión')}
           </button>
-          <small>
-            Primera instalación: el administrador se crea desde la consola del servidor siguiendo el
-            README.
-          </small>
+          {setupRequired && (
+            <small>Esta cuenta tendrá permisos de administrador. El registro inicial se cierra después de crearla.</small>
+          )}
+          {!setupRequired && !setupError && (
+            <small>Si es la primera instalación, la cuenta administradora se configura aquí.</small>
+          )}
         </form>
       </div>
     </main>
@@ -181,6 +222,12 @@ export default function App() {
     [mobileNavOpen, setMobileNavOpen] = useState(false),
     [profileOpen, setProfileOpen] = useState(false)
   const me = useQuery({ queryKey: ['me'], queryFn: () => api('/auth/me'), retry: false })
+  const setupStatus = useQuery({
+    queryKey: ['setup-status'],
+    queryFn: () => api('/auth/setup-status'),
+    enabled: me.error?.status === 401,
+    retry: false,
+  })
   const serverVersion = useQuery({
     queryKey: ['server-version'],
     queryFn: () => api('/version'),
@@ -221,12 +268,21 @@ export default function App() {
   }, [])
   if (me.isPending) return <Loading />
   if (me.error) {
-    if (me.error.status === 401)
+    if (me.error.status === 401) {
+      if (setupStatus.isPending) return <Loading />
+      if (setupStatus.error) {
+        const setupError = setupStatus.error.status === 404
+          ? new Error('Este servidor aún no incluye la configuración inicial. Actualiza y reinicia el CRM.')
+          : setupStatus.error
+        return <Login setupError={setupError} retrySetup={() => setupStatus.refetch()} />
+      }
       return (
         <Login
           sessionMessage={me.error.message.includes('servicio se reinició') ? me.error.message : ''}
+          setupRequired={Boolean(setupStatus.data?.required)}
         />
       )
+    }
     return (
       <>
         <ErrorBox error={me.error} />

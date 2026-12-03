@@ -4,11 +4,44 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from sqlalchemy import select, delete
 from ..db import get_db
 from ..models import User, Role, Session, LoginAttempt, now
-from ..schemas import LoginInput, UserInput, UserUpdate, PasswordChangeInput, Input
+from ..schemas import LoginInput, InitialAdminInput, UserInput, UserUpdate, PasswordChangeInput, Input
 from ..security import current_user, passwords, digest, require, user_data, DUMMY_HASH, PERMISSIONS, SESSION_COOKIE_DAYS
 from ..config import settings
 
 router = APIRouter(prefix='/api', tags=['Usuarios'])
+
+
+def create_session(user, request, response, db):
+    token = secrets.token_urlsafe(48)
+    db.add(Session(token_hash=digest(token), user_id=user.id,
+                   expires_at=now() + timedelta(days=SESSION_COOKIE_DAYS),
+                   generation=request.app.state.session_generation))
+    response.set_cookie('comgraf_session', token, httponly=True, samesite='strict',
+                        secure=settings.cookie_secure, max_age=SESSION_COOKIE_DAYS * 86400)
+
+
+@router.get('/auth/setup-status')
+def setup_status(db=Depends(get_db, scope='function')):
+    return {'required': db.scalar(select(User.id).limit(1)) is None}
+
+
+@router.post('/auth/setup', status_code=201)
+def setup_initial_admin(data: InitialAdminInput, request: Request, response: Response,
+                        db=Depends(get_db, scope='function')):
+    # Lock the seeded administrator role so the web form and CLI bootstrap serialize
+    # against each other until the first account transaction commits.
+    admin_role = db.scalar(select(Role).where(Role.name == 'Administrador').with_for_update())
+    if not admin_role:
+        raise HTTPException(503, 'Los roles iniciales no están disponibles; revisa las migraciones.')
+    if db.scalar(select(User.id).limit(1)) is not None:
+        raise HTTPException(409, 'La configuración inicial ya fue completada. Actualiza la página e inicia sesión.')
+
+    user = User(username=data.username.lower(), name=data.name,
+                password_hash=passwords.hash(data.password), roles=['Administrador'])
+    db.add(user)
+    db.flush()
+    create_session(user, request, response, db)
+    return user_data(db, user)
 
 
 @router.post('/auth/login')
@@ -29,12 +62,7 @@ def login(data: LoginInput, request: Request, response: Response, db=Depends(get
         db.commit()
         raise HTTPException(401, 'Usuario o contraseña incorrectos')
     if attempt: db.delete(attempt)
-    token = secrets.token_urlsafe(48)
-    generation = request.app.state.session_generation
-    db.add(Session(token_hash=digest(token), user_id=user.id,
-                   expires_at=now() + timedelta(days=SESSION_COOKIE_DAYS), generation=generation))
-    response.set_cookie('comgraf_session', token, httponly=True, samesite='strict',
-                        secure=settings.cookie_secure, max_age=SESSION_COOKIE_DAYS * 86400)
+    create_session(user, request, response, db)
     return user_data(db, user)
 
 
